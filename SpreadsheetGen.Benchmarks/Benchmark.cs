@@ -8,6 +8,9 @@ namespace SpreadsheetGen.Benchmarks;
 [MarkdownExporterAttribute.GitHub]
 public class Benchmark
 {
+    [BenchmarkCancellation]
+    public CancellationToken CancellationToken { get; set; }
+
     [ParamsSource(nameof(GetRowCounts))]
     public int RowCount;
 
