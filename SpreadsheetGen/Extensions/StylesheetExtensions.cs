@@ -6,6 +6,8 @@ namespace SpreadsheetGen.Extensions;
 
 internal static class StylesheetExtensions
 {
+    private const uint FirstCustomNumberFormatId = 164;
+
     internal static void AddFonts(this Stylesheet stylesheet)
     {
         var fontElements = new List<OpenXmlElement>();
@@ -55,10 +57,13 @@ internal static class StylesheetExtensions
 
         var cellFormats = new CellFormats();
         cellFormats.AppendChild(new CellFormat());
+        var numberingFormats = new NumberingFormats();
+        var customNumberFormatIds = new Dictionary<string, uint>();
 
         for (int i = 0; i < columns.Count; i++)
         {
-            uint numberFormatId = GetNumberFormatId(columns.ElementAt(i).Type);
+            var column = columns.ElementAt(i);
+            uint numberFormatId = GetNumberFormatId(column, numberingFormats, customNumberFormatIds);
 
             var cellFormat = new CellFormat
             {
@@ -78,6 +83,12 @@ internal static class StylesheetExtensions
         cellFormats.Count = (uint)cellFormats.ChildElements.Count;
         stylesheet.AppendChild(cellFormats);
 
+        if (numberingFormats.ChildElements.Count > 0)
+        {
+            numberingFormats.Count = (uint)numberingFormats.ChildElements.Count;
+            stylesheet.InsertAt(numberingFormats, 0);
+        }
+
         var cellStyle = new CellStyle
         {
             Name = "Normal",
@@ -96,10 +107,33 @@ internal static class StylesheetExtensions
     /// Gets number format by column type
     /// <para>About formats: https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.numberingformat?view=openxml-3.0.1</para>
     /// </summary>
-    /// <param name="type">ColumnType</param>
-    private static uint GetNumberFormatId(ColumnType type)
+    /// <param name="column">Column</param>
+    /// <param name="numberingFormats">Custom number formats to add to the stylesheet</param>
+    /// <param name="customNumberFormatIds">Format codes already added to the stylesheet</param>
+    private static uint GetNumberFormatId(
+        Models.Column column,
+        NumberingFormats numberingFormats,
+        Dictionary<string, uint> customNumberFormatIds)
     {
-        return type switch
+        if (column.Type == ColumnType.Currency && !string.IsNullOrWhiteSpace(column.CurrencySymbol))
+        {
+            var escapedSymbol = column.CurrencySymbol.Replace("\"", "\\\"", StringComparison.Ordinal);
+            var formatCode = $"\"{escapedSymbol}\"#,##0.00";
+            if (!customNumberFormatIds.TryGetValue(formatCode, out var customNumberFormatId))
+            {
+                customNumberFormatId = FirstCustomNumberFormatId + (uint)customNumberFormatIds.Count;
+                numberingFormats.AppendChild(new NumberingFormat
+                {
+                    NumberFormatId = customNumberFormatId,
+                    FormatCode = formatCode
+                });
+                customNumberFormatIds.Add(formatCode, customNumberFormatId);
+            }
+
+            return customNumberFormatId;
+        }
+
+        return column.Type switch
         {
             ColumnType.Integer => 3,
             ColumnType.Decimal or ColumnType.Currency => 4,

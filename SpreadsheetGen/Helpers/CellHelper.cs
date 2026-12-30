@@ -89,7 +89,7 @@ internal static class CellHelper
 
     private static Cell CreateCurrencyCell(object value)
     {
-        throw new NotImplementedException();
+        return CreateDecimalCell(value);
     }
 
     /// <summary>

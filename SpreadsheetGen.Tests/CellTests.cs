@@ -74,6 +74,7 @@ public class CellTests
             yield return new TestCaseData(123, ColumnType.Integer, new Cell { DataType = CellValues.Number, CellValue = new CellValue("123") });
             yield return new TestCaseData(1_000.15m, ColumnType.Decimal, new Cell { DataType = CellValues.Number, CellValue = new CellValue("1000.15") });
             yield return new TestCaseData(0.25m, ColumnType.Percentage, new Cell { DataType = CellValues.Number, CellValue = new CellValue("0.25") });
+            yield return new TestCaseData(1_000.15m, ColumnType.Currency, new Cell { DataType = CellValues.Number, CellValue = new CellValue("1000.15") });
             yield return new TestCaseData(s_testDateTime, ColumnType.DateTime, new Cell { DataType = null, CellValue = new CellValue((s_testDateTime - s_OADate).TotalDays.ToString(CultureInfo.InvariantCulture)) });
             yield return new TestCaseData(s_testDateOnly, ColumnType.Date, new Cell { DataType = null, CellValue = new CellValue((s_testDateOnly.ToDateTime(TimeOnly.MinValue) - s_OADate).TotalDays.ToString(CultureInfo.InvariantCulture)) });
             yield return new TestCaseData(s_testDateTime, ColumnType.Date, new Cell { DataType = null, CellValue = new CellValue((s_testDateTime - s_OADate).TotalDays.ToString(CultureInfo.InvariantCulture)) });
