@@ -114,12 +114,13 @@ jobs:
         env:
           API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
           SOURCE: https://api.nuget.org/v3/index.json
-      - name: Create GitHub Release
+      - name: Create release
         run: |
-          if gh release view "$GITHUB_REF_NAME" --json tagName > /dev/null 2>&1; then
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json tagName > /dev/null 2>&1; then
             echo "Release ${GITHUB_REF_NAME} already exists; leaving it unchanged."
           else
             gh release create "$GITHUB_REF_NAME" \
+              --repo "$GITHUB_REPOSITORY" \
               --title "$GITHUB_REF_NAME" \
               --notes-file "release-artifacts/release-notes.md"
           fi
