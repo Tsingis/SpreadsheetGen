@@ -7,6 +7,8 @@ namespace SpreadsheetGen.Extensions;
 internal static class StylesheetExtensions
 {
     private const uint FirstCustomNumberFormatId = 164;
+    private const int DefaultDecimalPlaces = 2;
+    private const int MaximumDecimalPlaces = 30;
 
     internal static void AddFonts(this Stylesheet stylesheet)
     {
@@ -115,34 +117,94 @@ internal static class StylesheetExtensions
         NumberingFormats numberingFormats,
         Dictionary<string, uint> customNumberFormatIds)
     {
-        if (column.Type == ColumnType.Currency && !string.IsNullOrWhiteSpace(column.CurrencySymbol))
-        {
-            var escapedSymbol = column.CurrencySymbol.Replace("\"", "\\\"", StringComparison.Ordinal);
-            var formatCode = $"\"{escapedSymbol}\"#,##0.00";
-            if (!customNumberFormatIds.TryGetValue(formatCode, out var customNumberFormatId))
-            {
-                customNumberFormatId = FirstCustomNumberFormatId + (uint)customNumberFormatIds.Count;
-                numberingFormats.AppendChild(new NumberingFormat
-                {
-                    NumberFormatId = customNumberFormatId,
-                    FormatCode = formatCode
-                });
-                customNumberFormatIds.Add(formatCode, customNumberFormatId);
-            }
-
-            return customNumberFormatId;
-        }
-
         return column.Type switch
         {
             ColumnType.Integer => 3,
-            ColumnType.Decimal or ColumnType.Currency => 4,
-            ColumnType.Percentage => 10,
+            ColumnType.Decimal =>
+                GetDecimalPlacesNumberFormatId(column.DecimalPlaces, 4, "#,##0", string.Empty, numberingFormats, customNumberFormatIds),
+            ColumnType.Currency => GetCurrencyNumberFormatId(column, numberingFormats, customNumberFormatIds),
+            ColumnType.Percentage =>
+                GetDecimalPlacesNumberFormatId(column.DecimalPlaces, 10, "0", "%", numberingFormats, customNumberFormatIds),
             ColumnType.DateTime => 22,
             ColumnType.Date => 14,
             ColumnType.Time => 21,
             ColumnType.Text or ColumnType.Boolean => 0,
             _ => 0
         };
+    }
+
+    private static uint GetCurrencyNumberFormatId(
+        Models.Column column,
+        NumberingFormats numberingFormats,
+        Dictionary<string, uint> customNumberFormatIds)
+    {
+        if (string.IsNullOrWhiteSpace(column.CurrencySymbol))
+        {
+            return GetDecimalPlacesNumberFormatId(column.DecimalPlaces, 4, "#,##0", string.Empty, numberingFormats, customNumberFormatIds);
+        }
+
+        ValidateDecimalPlaces(column.DecimalPlaces);
+        var escapedSymbol = column.CurrencySymbol.Replace("\"", "\\\"", StringComparison.Ordinal);
+        var formatCode = $"\"{escapedSymbol}\"{BuildNumberFormatCode("#,##0", column.DecimalPlaces, string.Empty)}";
+        return AddCustomNumberFormat(formatCode, numberingFormats, customNumberFormatIds);
+    }
+
+    private static uint GetDecimalPlacesNumberFormatId(
+        int decimalPlaces,
+        uint defaultNumberFormatId,
+        string wholeNumberFormat,
+        string suffix,
+        NumberingFormats numberingFormats,
+        Dictionary<string, uint> customNumberFormatIds)
+    {
+        ValidateDecimalPlaces(decimalPlaces);
+        if (decimalPlaces == DefaultDecimalPlaces)
+        {
+            return defaultNumberFormatId;
+        }
+
+        return AddCustomNumberFormat(
+            BuildNumberFormatCode(wholeNumberFormat, decimalPlaces, suffix),
+            numberingFormats,
+            customNumberFormatIds);
+    }
+
+    private static string BuildNumberFormatCode(string wholeNumberFormat, int decimalPlaces, string suffix)
+    {
+        return decimalPlaces == 0
+            ? $"{wholeNumberFormat}{suffix}"
+            : $"{wholeNumberFormat}.{new string('0', decimalPlaces)}{suffix}";
+    }
+
+    private static uint AddCustomNumberFormat(
+        string formatCode,
+        NumberingFormats numberingFormats,
+        Dictionary<string, uint> customNumberFormatIds)
+    {
+        if (customNumberFormatIds.TryGetValue(formatCode, out var numberFormatId))
+        {
+            return numberFormatId;
+        }
+
+        numberFormatId = FirstCustomNumberFormatId + (uint)customNumberFormatIds.Count;
+        numberingFormats.AppendChild(new NumberingFormat
+        {
+            NumberFormatId = numberFormatId,
+            FormatCode = formatCode
+        });
+        customNumberFormatIds.Add(formatCode, numberFormatId);
+
+        return numberFormatId;
+    }
+
+    private static void ValidateDecimalPlaces(int decimalPlaces)
+    {
+        if (decimalPlaces is < 0 or > MaximumDecimalPlaces)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(decimalPlaces),
+                decimalPlaces,
+                $"Decimal places must be between 0 and {MaximumDecimalPlaces}.");
+        }
     }
 }
