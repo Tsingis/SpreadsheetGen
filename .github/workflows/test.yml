@@ -55,7 +55,8 @@ jobs:
         run: |
           dotnet test -c Release --framework ${{ matrix.framework }} --no-restore --no-build `
           --coverage --coverage-output-format xml `
-          --coverage-output ${{ runner.temp }}/coverage-${{ matrix.os }}-${{ matrix.framework }}.xml
+          --coverage-output ${{ runner.temp }}/coverage-${{ matrix.os }}-${{ matrix.framework }}.xml `
+          --filter "TestCategory!=LibreOffice"
       - name: Install Report Generator
         run: dotnet tool restore
       - name: Generate coverage report
@@ -89,3 +90,31 @@ jobs:
         run: |
           Get-Content ${{ runner.temp }}/coverage-report-${{ matrix.os }}-${{ matrix.framework }}/SummaryGithub.md |
             Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+  libreoffice:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Install LibreOffice
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libreoffice-calc
+      - name: Test generated workbooks
+        env:
+          LIBREOFFICE_PATH: /usr/bin/soffice
+          LIBREOFFICE_OUTPUT_DIR: ${{ runner.temp }}/libreoffice-output
+        run: dotnet test -c Release --filter "TestCategory=LibreOffice"
+      - name: Upload generated workbook
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: libreoffice-workbook-output
+          path: ${{ runner.temp }}/libreoffice-output
+          if-no-files-found: error
+          retention-days: 7
