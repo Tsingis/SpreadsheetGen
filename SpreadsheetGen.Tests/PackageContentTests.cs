@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
 using NUnit.Framework;
 using SpreadsheetGen.Enums;
 using SpreadsheetGen.Models;
@@ -85,6 +87,18 @@ public class PackageContentTests
         var xmlContent = await sr.ReadToEndAsync();
 
         Assert.That(xmlContent, Does.Not.Contain("<x:sheetData>"));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void GeneratedSpreadsheet_ShouldBeValidOpenXml(bool hasContent)
+    {
+        using var stream = File.OpenRead(hasContent ? _fixture.ContentFilePath : _fixture.NoContentFilePath);
+        using var document = SpreadsheetDocument.Open(stream, isEditable: false);
+
+        var errors = new OpenXmlValidator().Validate(document).ToList();
+
+        Assert.That(errors, Is.Empty, string.Join(Environment.NewLine, errors.Select(error => error.Description)));
     }
 }
 
