@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
 using NUnit.Framework;
 using SpreadsheetGen.Enums;
 using SpreadsheetGen.Models;
@@ -86,6 +88,18 @@ public class PackageContentTests
 
         Assert.That(xmlContent, Does.Not.Contain("<x:sheetData>"));
     }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void GeneratedSpreadsheet_ShouldBeValidOpenXml(bool hasContent)
+    {
+        using var stream = File.OpenRead(hasContent ? _fixture.ContentFilePath : _fixture.NoContentFilePath);
+        using var document = SpreadsheetDocument.Open(stream, isEditable: false);
+
+        var errors = new OpenXmlValidator().Validate(document).ToList();
+
+        Assert.That(errors, Is.Empty, string.Join(Environment.NewLine, errors.Select(error => error.Description)));
+    }
 }
 
 [SetUpFixture]
@@ -124,6 +138,7 @@ public class TestPackageFixture : IDisposable
             new() { Name = "Text", Type = ColumnType.Text, TotalType = TotalType.Count },
             new() { Name = "Integer", Type = ColumnType.Integer, TotalType = TotalType.Sum },
             new() { Name = "Decimal", Type = ColumnType.Decimal, TotalType = TotalType.Average },
+            new() { Name = "Currency", Type = ColumnType.Currency },
             new() { Name = "Date", Type = ColumnType.Date },
             new() { Name = "Boolean", Type = ColumnType.Boolean },
             new() { Name = "Percentage", Type = ColumnType.Percentage, TotalType = TotalType.Average },
@@ -137,6 +152,7 @@ public class TestPackageFixture : IDisposable
                 "John Doe",
                 1,
                 50_000.01m,
+                1234.56m,
                 new DateTime(2020, 1, 15, 0, 0, 0, DateTimeKind.Utc),
                 true,
                 1.2345m,
@@ -148,6 +164,7 @@ public class TestPackageFixture : IDisposable
                 "Jane 'Very Long Name' Smith",
                 2,
                 60_500.50m,
+                2000.5m,
                 new DateTime(2021, 5, 10, 0, 5, 0, DateTimeKind.Utc),
                 false,
                 0.25m,
